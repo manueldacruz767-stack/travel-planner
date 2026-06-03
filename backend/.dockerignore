@@ -1,0 +1,7 @@
+.env
+.git/
+storage/cache/
+storage/logs/*
+!storage/logs/.gitkeep
+tests/
+*.md

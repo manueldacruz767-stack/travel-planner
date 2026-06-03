@@ -1,0 +1,72 @@
+{
+  "info": { "name": "Travel Planner API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        { "name": "Register", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Novo User\",\"email\":\"user@test.com\",\"password\":\"123456\"}" }, "url": { "raw": "{{baseUrl}}/register", "host": ["{{baseUrl}}"], "path": ["register"] } } },
+        { "name": "Login", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"admin@travelplanner.com\",\"password\":\"password\"}" }, "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] } } },
+        { "name": "Get Me", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/me", "host": ["{{baseUrl}}"], "path": ["me"] } } },
+        { "name": "Change Password", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"current_password\":\"password\",\"new_password\":\"nova123456\"}" }, "url": { "raw": "{{baseUrl}}/change-password", "host": ["{{baseUrl}}"], "path": ["change-password"] } } },
+        { "name": "Toggle 2FA", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/2fa/toggle", "host": ["{{baseUrl}}"], "path": ["2fa", "toggle"] } } },
+        { "name": "Verify 2FA", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"code\":\"123456\"}" }, "url": { "raw": "{{baseUrl}}/2fa/verify", "host": ["{{baseUrl}}"], "path": ["2fa", "verify"] } } },
+        { "name": "Refresh Token", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"refresh_token\":\"{{refreshToken}}\"}" }, "url": { "raw": "{{baseUrl}}/refresh", "host": ["{{baseUrl}}"], "path": ["refresh"] } } },
+        { "name": "Forgot Password", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"admin@travelplanner.com\"}" }, "url": { "raw": "{{baseUrl}}/forgot-password", "host": ["{{baseUrl}}"], "path": ["forgot-password"] } } }
+      ]
+    },
+    {
+      "name": "Travels",
+      "item": [
+        { "name": "List Travels", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/travels", "host": ["{{baseUrl}}"], "path": ["travels"] } } },
+        { "name": "Create Travel", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"destination\":\"Paris\",\"country\":\"FR\",\"start_date\":\"2026-07-01\",\"end_date\":\"2026-07-10\",\"budget\":3000,\"currency\":\"EUR\"}" }, "url": { "raw": "{{baseUrl}}/travels", "host": ["{{baseUrl}}"], "path": ["travels"] } } },
+        { "name": "Get Travel", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/travels/1", "host": ["{{baseUrl}}"], "path": ["travels", "1"] } } },
+        { "name": "Update Travel", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"budget\":3500}" }, "url": { "raw": "{{baseUrl}}/travels/1", "host": ["{{baseUrl}}"], "path": ["travels", "1"] } } },
+        { "name": "Duplicate Travel", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/travels/1/duplicate", "host": ["{{baseUrl}}"], "path": ["travels", "1", "duplicate"] } } },
+        { "name": "Delete Travel", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/travels/1", "host": ["{{baseUrl}}"], "path": ["travels", "1"] } } },
+        { "name": "Add Stop", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"name\":\"Torre Eiffel\",\"address\":\"Champ de Mars, Paris\",\"latitude\":48.8584,\"longitude\":2.2945}" }, "url": { "raw": "{{baseUrl}}/travels/1/stops", "host": ["{{baseUrl}}"], "path": ["travels", "1", "stops"] } } },
+        { "name": "Update Stop", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"notes\":\"Subir de noite\"" }, "url": { "raw": "{{baseUrl}}/travels/1/stops/1", "host": ["{{baseUrl}}"], "path": ["travels", "1", "stops", "1"] } } },
+        { "name": "Delete Stop", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/travels/1/stops/1", "host": ["{{baseUrl}}"], "path": ["travels", "1", "stops", "1"] } } }
+      ]
+    },
+    {
+      "name": "Services",
+      "item": [
+        { "name": "Weather Current", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/weather/current?city=Paris&country=FR", "host": ["{{baseUrl}}"], "path": ["weather", "current"], "query": [{ "key": "city", "value": "Paris" }, { "key": "country", "value": "FR" }] } } },
+        { "name": "Weather Forecast", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/weather/forecast?city=Paris", "host": ["{{baseUrl}}"], "path": ["weather", "forecast"], "query": [{ "key": "city", "value": "Paris" }] } } },
+        { "name": "Geocode", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/geocode?destination=Paris", "host": ["{{baseUrl}}"], "path": ["geocode"], "query": [{ "key": "destination", "value": "Paris" }] } } },
+        { "name": "Reverse Geocode", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/reverse-geocode?lat=48.8566&lng=2.3522", "host": ["{{baseUrl}}"], "path": ["reverse-geocode"], "query": [{ "key": "lat", "value": "48.8566" }, { "key": "lng", "value": "2.3522" }] } } },
+        { "name": "Exchange Rates", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/exchange/rates?base=USD", "host": ["{{baseUrl}}"], "path": ["exchange", "rates"], "query": [{ "key": "base", "value": "USD" }] } } },
+        { "name": "Convert Currency", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/exchange/convert?from=USD&to=EUR&amount=100", "host": ["{{baseUrl}}"], "path": ["exchange", "convert"], "query": [{ "key": "from", "value": "USD" }, { "key": "to", "value": "EUR" }, { "key": "amount", "value": "100" }] } } },
+        { "name": "Search Places", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/places/search?query=restaurant&near=Paris", "host": ["{{baseUrl}}"], "path": ["places", "search"], "query": [{ "key": "query", "value": "restaurant" }, { "key": "near", "value": "Paris" }] } } },
+        { "name": "Place Details", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/places/fsq123", "host": ["{{baseUrl}}"], "path": ["places", "fsq123"] } } },
+        { "name": "Toggle Favorite", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"place_id\":\"fsq123\",\"place_name\":\"Torre Eiffel\",\"place_category\":\"monument\"}" }, "url": { "raw": "{{baseUrl}}/favorites", "host": ["{{baseUrl}}"], "path": ["favorites"] } } },
+        { "name": "List Favorites", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/favorites", "host": ["{{baseUrl}}"], "path": ["favorites"] } } }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        { "name": "List Users", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/users", "host": ["{{baseUrl}}"], "path": ["admin", "users"] } } },
+        { "name": "Get User", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/users/1", "host": ["{{baseUrl}}"], "path": ["admin", "users", "1"] } } },
+        { "name": "Block User", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/users/2/block", "host": ["{{baseUrl}}"], "path": ["admin", "users", "2", "block"] } } },
+        { "name": "Activate User", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/users/2/activate", "host": ["{{baseUrl}}"], "path": ["admin", "users", "2", "activate"] } } },
+        { "name": "Suspend User", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"reason\":\"Violação de termos\",\"days\":7}" }, "url": { "raw": "{{baseUrl}}/admin/users/2/suspend", "host": ["{{baseUrl}}"], "path": ["admin", "users", "2", "suspend"] } } },
+        { "name": "Reset Password", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/users/2/reset-password", "host": ["{{baseUrl}}"], "path": ["admin", "users", "2", "reset-password"] } } },
+        { "name": "Delete User", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/users/2", "host": ["{{baseUrl}}"], "path": ["admin", "users", "2"] } } },
+        { "name": "Dashboard Analytics", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/analytics/dashboard", "host": ["{{baseUrl}}"], "path": ["admin", "analytics", "dashboard"] } } },
+        { "name": "User Growth", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/analytics/users?days=30", "host": ["{{baseUrl}}"], "path": ["admin", "analytics", "users"], "query": [{ "key": "days", "value": "30" }] } } },
+        { "name": "Top Destinations", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/analytics/destinations", "host": ["{{baseUrl}}"], "path": ["admin", "analytics", "destinations"] } } },
+        { "name": "List Logs", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/logs", "host": ["{{baseUrl}}"], "path": ["admin", "logs"] } } },
+        { "name": "Get Log", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/logs/1", "host": ["{{baseUrl}}"], "path": ["admin", "logs", "1"] } } },
+        { "name": "Send Notification", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"title\":\"Manutenção\",\"message\":\"Sistema offline 02:00-04:00\",\"type\":\"warning\",\"recipient_type\":\"all\"}" }, "url": { "raw": "{{baseUrl}}/admin/notifications/send", "host": ["{{baseUrl}}"], "path": ["admin", "notifications", "send"] } } },
+        { "name": "Get Config", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/config", "host": ["{{baseUrl}}"], "path": ["admin", "config"] } } },
+        { "name": "Clear Cache", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/admin/cache/clear", "host": ["{{baseUrl}}"], "path": ["admin", "cache", "clear"] } } }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "refreshToken", "value": "" }
+  ]
+}

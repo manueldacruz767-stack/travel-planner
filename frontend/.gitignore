@@ -1,0 +1,12 @@
+# See https://angular.io/guide/workspace-config#files-to-ignore
+/.angular/
+/dist/
+/node_modules/
+*.log
+*.pid
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+*.local

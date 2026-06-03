@@ -1,0 +1,865 @@
+openapi: "3.0.3"
+info:
+  title: Travel Planner API
+  description: "API completa para planeamento de viagens com 5 serviços externos integrados: clima (OpenWeather), mapas (Mapbox/OSM), câmbio (ExchangeRate-API), lugares (Foursquare)."
+  version: "2.0.0"
+  contact:
+    email: admin@travelplanner.com
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Desenvolvimento local
+  - url: https://api.travelplanner.com/v1
+    description: Produção
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Token JWT obtido no endpoint /login"
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, enum: [false] }
+        error: { type: string }
+      required: [success, error]
+
+    SuccessResponse:
+      type: object
+      properties:
+        success: { type: boolean, enum: [true] }
+      required: [success]
+
+    AuthTokens:
+      type: object
+      properties:
+        success: { type: boolean }
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_in: { type: integer }
+        user: { $ref: "#/components/schemas/User" }
+      required: [success, access_token, refresh_token, expires_in, user]
+
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [user, moderator, admin] }
+        is_active: { type: boolean }
+        totp_enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+      required: [id, name, email, role]
+
+    Travel:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        destination: { type: string }
+        country: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        budget: { type: number }
+        currency: { type: string }
+        status: { type: string, enum: [planned, confirmed, completed, cancelled] }
+        notes: { type: string }
+        created_at: { type: string, format: date-time }
+        stops: { type: array, items: { $ref: "#/components/schemas/TravelStop" } }
+      required: [id, destination, country, start_date, end_date]
+
+    TravelStop:
+      type: object
+      properties:
+        id: { type: integer }
+        travel_id: { type: integer }
+        name: { type: string }
+        address: { type: string }
+        latitude: { type: number, format: float }
+        longitude: { type: number, format: float }
+        notes: { type: string }
+        order_index: { type: integer }
+      required: [id, name, travel_id]
+
+    PaginatedResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        data: { type: array, items: { type: object } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        last_page: { type: integer }
+      required: [success, data, page, per_page, total, last_page]
+
+    Weather:
+      type: object
+      properties:
+        temperature: { type: number }
+        feels_like: { type: number }
+        humidity: { type: integer }
+        description: { type: string }
+        icon: { type: string }
+        wind_speed: { type: number }
+        city: { type: string }
+        country: { type: string }
+
+    ExchangeRate:
+      type: object
+      properties:
+        base: { type: string }
+        rates: { type: object, additionalProperties: { type: number } }
+        updated_at: { type: string }
+
+    GeocodeResult:
+      type: object
+      properties:
+        latitude: { type: number }
+        longitude: { type: number }
+        display_name: { type: string }
+        city: { type: string }
+        country: { type: string }
+
+    Place:
+      type: object
+      properties:
+        fsq_id: { type: string }
+        name: { type: string }
+        address: { type: string }
+        latitude: { type: number }
+        longitude: { type: number }
+        category: { type: string }
+        rating: { type: number }
+
+    DashboardMetrics:
+      type: object
+      properties:
+        total_users: { type: integer }
+        total_travels: { type: integer }
+        active_today: { type: integer }
+        api_calls_today: { type: integer }
+        users_growth: { type: string }
+        travels_growth: { type: string }
+        api_uptime: { type: string }
+
+paths:
+  # ============ AUTH ============
+  /register:
+    post:
+      tags: [Auth]
+      summary: Registar novo utilizador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: "Maria Silva" }
+                email: { type: string, format: email, example: "maria@email.com" }
+                password: { type: string, format: password, example: "123456" }
+      responses:
+        "201": { description: Utilizador criado, content: { application/json: { schema: { $ref: "#/components/schemas/AuthTokens" } } } }
+        "422": { description: Erro de validação, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /login:
+    post:
+      tags: [Auth]
+      summary: Autenticar utilizador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: "admin@travelplanner.com" }
+                password: { type: string, example: "password" }
+      responses:
+        "200": { description: Login bem-sucedido, content: { application/json: { schema: { $ref: "#/components/schemas/AuthTokens" } } } }
+        "401": { description: Credenciais inválidas }
+        "423": { description: Conta bloqueada }
+
+  /logout:
+    post:
+      tags: [Auth]
+      summary: Terminar sessão
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Sessão terminada }
+
+  /refresh:
+    post:
+      tags: [Auth]
+      summary: Renovar token de acesso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        "200": { description: Token renovado }
+        "401": { description: Refresh token inválido }
+
+  /me:
+    get:
+      tags: [Auth]
+      summary: Obter dados do utilizador autenticado
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Dados do utilizador }
+    put:
+      tags: [Auth]
+      summary: Atualizar perfil
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+      responses:
+        "200": { description: Perfil atualizado }
+
+  /change-password:
+    post:
+      tags: [Auth]
+      summary: Alterar palavra-passe
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 6 }
+      responses:
+        "200": { description: Palavra-passe alterada }
+        "401": { description: Palavra-passe atual incorreta }
+
+  /2fa/toggle:
+    post:
+      tags: [Auth, 2FA]
+      summary: Ativar/desativar autenticação de dois fatores
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Estado 2FA alterado, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, totp_enabled: { type: boolean }, secret: { type: string }, qr_code_url: { type: string } } } } } }
+
+  /2fa/verify:
+    post:
+      tags: [Auth, 2FA]
+      summary: Verificar código 2FA
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, example: "123456" }
+      responses:
+        "200": { description: Código verificado }
+        "401": { description: Código inválido }
+
+  /forgot-password:
+    post:
+      tags: [Auth]
+      summary: Solicitar redefinição de palavra-passe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        "200": { description: Email enviado (se existir) }
+
+  # ============ TRAVELS ============
+  /travels:
+    get:
+      tags: [Travels]
+      summary: Listar viagens do utilizador
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 15 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [planned, confirmed, completed, cancelled] }
+      responses:
+        "200": { description: Lista de viagens, content: { application/json: { schema: { $ref: "#/components/schemas/PaginatedResponse" } } } }
+    post:
+      tags: [Travels]
+      summary: Criar nova viagem
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destination, country, start_date, end_date]
+              properties:
+                destination: { type: string, example: "Paris" }
+                country: { type: string, example: "FR" }
+                start_date: { type: string, format: date, example: "2026-07-01" }
+                end_date: { type: string, format: date, example: "2026-07-10" }
+                budget: { type: number, example: 3000 }
+                currency: { type: string, example: "EUR" }
+                notes: { type: string }
+      responses:
+        "201": { description: Viagem criada }
+
+  /travels/{id}:
+    get:
+      tags: [Travels]
+      summary: Obter detalhes de uma viagem
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Detalhes da viagem com paragens }
+        "404": { description: Viagem não encontrada }
+    put:
+      tags: [Travels]
+      summary: Atualizar viagem
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                destination: { type: string }
+                budget: { type: number }
+                status: { type: string, enum: [planned, confirmed, completed, cancelled] }
+      responses:
+        "200": { description: Viagem atualizada }
+    delete:
+      tags: [Travels]
+      summary: Eliminar viagem
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Viagem eliminada }
+
+  /travels/{id}/duplicate:
+    post:
+      tags: [Travels]
+      summary: Duplicar viagem (inclui paragens)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "201": { description: Viagem duplicada }
+
+  /travels/{id}/stops:
+    post:
+      tags: [Travels, Stops]
+      summary: Adicionar paragem a uma viagem
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: "Torre Eiffel" }
+                address: { type: string }
+                latitude: { type: number, format: float }
+                longitude: { type: number, format: float }
+                notes: { type: string }
+      responses:
+        "201": { description: Paragem adicionada }
+
+  /travels/{id}/stops/{stopId}:
+    put:
+      tags: [Travels, Stops]
+      summary: Atualizar paragem
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: stopId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Paragem atualizada }
+    delete:
+      tags: [Travels, Stops]
+      summary: Remover paragem
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: stopId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Paragem removida }
+
+  # ============ WEATHER ============
+  /weather/current:
+    get:
+      tags: [Services, Weather]
+      summary: Clima atual de uma cidade
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: city
+          in: query
+          required: true
+          schema: { type: string, example: "Paris" }
+        - name: country
+          in: query
+          schema: { type: string, example: "FR" }
+      responses:
+        "200": { description: Dados climáticos atuais }
+        "503": { description: Serviço indisponível (sem chave API) }
+
+  /weather/forecast:
+    get:
+      tags: [Services, Weather]
+      summary: Previsão do tempo para 5 dias
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: city
+          in: query
+          required: true
+          schema: { type: string, example: "Lisboa" }
+      responses:
+        "200": { description: Previsão do tempo }
+
+  # ============ LOCATION ============
+  /geocode:
+    get:
+      tags: [Services, Location]
+      summary: Geocodificar endereço (OSM Nominatim)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: destination
+          in: query
+          required: true
+          schema: { type: string, example: "Paris" }
+      responses:
+        "200": { description: Coordenadas do local }
+
+  /reverse-geocode:
+    get:
+      tags: [Services, Location]
+      summary: Geocodificação reversa (coordenadas → endereço)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema: { type: number, example: 48.8566 }
+        - name: lng
+          in: query
+          required: true
+          schema: { type: number, example: 2.3522 }
+      responses:
+        "200": { description: Endereço do local }
+
+  # ============ EXCHANGE ============
+  /exchange/rates:
+    get:
+      tags: [Services, Exchange]
+      summary: Taxas de câmbio atuais
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: base
+          in: query
+          required: true
+          schema: { type: string, example: "USD" }
+      responses:
+        "200": { description: Taxas de câmbio }
+
+  /exchange/convert:
+    get:
+      tags: [Services, Exchange]
+      summary: Converter moeda
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, example: "USD" }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, example: "EUR" }
+        - name: amount
+          in: query
+          required: true
+          schema: { type: number, example: 100 }
+      responses:
+        "200": { description: Valor convertido }
+
+  # ============ PLACES ============
+  /places/search:
+    get:
+      tags: [Services, Places]
+      summary: Pesquisar lugares próximos (Foursquare)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema: { type: string, example: "restaurant" }
+        - name: near
+          in: query
+          required: true
+          schema: { type: string, example: "Paris" }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+      responses:
+        "200": { description: Lista de lugares }
+
+  /places/{id}:
+    get:
+      tags: [Services, Places]
+      summary: Detalhes de um lugar
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Detalhes do lugar }
+
+  # ============ FAVORITES ============
+  /favorites:
+    get:
+      tags: [Favorites]
+      summary: Listar favoritos do utilizador
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de favoritos }
+    post:
+      tags: [Favorites]
+      summary: Adicionar/remover favorito (toggle)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [place_id, place_name]
+              properties:
+                place_id: { type: string, example: "fsq123" }
+                place_name: { type: string, example: "Torre Eiffel" }
+                place_category: { type: string, example: "monument" }
+      responses:
+        "200": { description: Favorito alternado }
+
+  # ============ ADMIN ============
+  /admin/users:
+    get:
+      tags: [Admin, Users]
+      summary: Listar todos os utilizadores (admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer }
+        - name: per_page
+          in: query
+          schema: { type: integer }
+        - name: role
+          in: query
+          schema: { type: string, enum: [user, moderator, admin] }
+        - name: is_active
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200": { description: Lista paginada de utilizadores }
+
+  /admin/users/{id}:
+    get:
+      tags: [Admin, Users]
+      summary: Obter detalhes de um utilizador
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Dados do utilizador }
+    delete:
+      tags: [Admin, Users]
+      summary: Eliminar permanentemente um utilizador
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Utilizador eliminado }
+
+  /admin/users/{id}/block:
+    post:
+      tags: [Admin, Users]
+      summary: Bloquear utilizador
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Utilizador bloqueado }
+
+  /admin/users/{id}/activate:
+    post:
+      tags: [Admin, Users]
+      summary: Ativar/desbloquear utilizador
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Utilizador ativado }
+
+  /admin/users/{id}/suspend:
+    post:
+      tags: [Admin, Users]
+      summary: Suspender utilizador temporariamente
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+                days: { type: integer, default: 7 }
+      responses:
+        "200": { description: Utilizador suspenso }
+
+  /admin/users/{id}/reset-password:
+    post:
+      tags: [Admin, Users]
+      summary: Redefinir palavra-passe de um utilizador
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Palavra-passe redefinida }
+
+  /admin/analytics/dashboard:
+    get:
+      tags: [Admin, Analytics]
+      summary: Métricas do dashboard administrativo
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Métricas do sistema }
+
+  /admin/analytics/users:
+    get:
+      tags: [Admin, Analytics]
+      summary: Crescimento de utilizadores
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, default: 30 }
+      responses:
+        "200": { description: Dados de crescimento }
+
+  /admin/analytics/destinations:
+    get:
+      tags: [Admin, Analytics]
+      summary: Destinos mais populares
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Top destinos }
+
+  /admin/analytics/api:
+    get:
+      tags: [Admin, Analytics]
+      summary: Performance das APIs externas
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Métricas de API }
+
+  /admin/logs:
+    get:
+      tags: [Admin, Logs]
+      summary: Listar logs de auditoria
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer }
+        - name: user_id
+          in: query
+          schema: { type: integer }
+        - name: action
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { description: Logs de auditoria }
+
+  /admin/logs/{id}:
+    get:
+      tags: [Admin, Logs]
+      summary: Obter detalhes de um log
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Detalhes do log }
+
+  /admin/config:
+    get:
+      tags: [Admin, Config]
+      summary: Ver configurações do sistema
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Configurações atuais }
+    put:
+      tags: [Admin, Config]
+      summary: Atualizar configurações
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rate_limit_requests: { type: integer }
+                app_name: { type: string }
+      responses:
+        "200": { description: Configurações atualizadas }
+
+  /admin/cache/clear:
+    post:
+      tags: [Admin, Config]
+      summary: Limpar cache do sistema
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Cache limpa }
+
+  /admin/notifications/send:
+    post:
+      tags: [Admin, Notifications]
+      summary: Enviar notificação para utilizadores
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, message, type]
+              properties:
+                title: { type: string, example: "Manutenção" }
+                message: { type: string, example: "Sistema offline 02:00" }
+                type: { type: string, enum: [info, warning, success, error] }
+                recipient_type: { type: string, enum: [all, users, admins], default: all }
+      responses:
+        "201": { description: Notificação enviada }
+
+  /admin/notifications/history:
+    get:
+      tags: [Admin, Notifications]
+      summary: Histórico de notificações
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Histórico de notificações }
+
+  # ============ SSE ============
+  /notifications/stream:
+    get:
+      tags: [Notifications, SSE]
+      summary: Stream de notificações em tempo real (SSE)
+      description: "Server-Sent Events endpoint. Conecte com EventSource e token como query param."
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string }
+          description: JWT token (passado como query porque EventSource não suporta headers)
+      responses:
+        "200":
+          description: SSE stream de notificações
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                example: "data: {\"type\":\"success\",\"message\":\"Bem-vindo!\"}\n\n"
+      x-sse-example: |
+        const evtSource = new EventSource('/api/v1/notifications/stream?token=' + token);
+        evtSource.onmessage = (e) => { console.log(JSON.parse(e.data)); };
