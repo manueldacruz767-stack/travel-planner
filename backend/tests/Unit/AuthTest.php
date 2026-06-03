@@ -5,66 +5,91 @@ use App\Tests\TestCase;
 use App\Auth\JWT;
 
 class AuthTest extends TestCase {
-    private JWT $jwt;
+    private string $secret;
 
     public function setUp(): void {
-        $this->jwt = new JWT();
-        $_ENV['JWT_SECRET'] = 'test-secret-key-for-auth-tests-only-1234567890';
-        putenv('JWT_SECRET=test-secret-key-for-auth-tests-only-1234567890');
+        $this->secret = 'test-secret-key-for-auth-tests-only-1234567890';
+        $_ENV['JWT_SECRET'] = $this->secret;
+        putenv('JWT_SECRET=' . $this->secret);
     }
 
-    public function testLoginTokenContainsUserId(): void {
-        $pair = $this->jwt->generateTokenPair(42, 'maria@test.com', 'user');
-        $decoded = $this->jwt->decode($pair['access_token']);
-        $this->assertEquals(42, $decoded['user_id']);
+    public function testGenerateTokenPairReturnsAccessAndRefresh(): void {
+        $pair = JWT::generateTokenPair(42, $this->secret);
+        $this->assertArrayHasKey('access_token', $pair);
+        $this->assertArrayHasKey('refresh_token', $pair);
+        $this->assertArrayHasKey('expires_in', $pair);
     }
 
-    public function testLoginTokenContainsEmail(): void {
-        $pair = $this->jwt->generateTokenPair(1, 'admin@travelplanner.com', 'admin');
-        $decoded = $this->jwt->decode($pair['access_token']);
-        $this->assertEquals('admin@travelplanner.com', $decoded['email']);
+    public function testAccessTokenContainsUserId(): void {
+        $pair = JWT::generateTokenPair(42, $this->secret);
+        $decoded = JWT::decode($pair['access_token'], $this->secret);
+        $this->assertNotNull($decoded);
+        $this->assertEquals(42, $decoded['sub']);
     }
 
-    public function testLoginTokenContainsRole(): void {
-        $pair = $this->jwt->generateTokenPair(1, 'admin@test.com', 'admin');
-        $decoded = $this->jwt->decode($pair['access_token']);
-        $this->assertEquals('admin', $decoded['role']);
+    public function testAccessTokenHasCorrectType(): void {
+        $pair = JWT::generateTokenPair(1, $this->secret);
+        $decoded = JWT::decode($pair['access_token'], $this->secret);
+        $this->assertEquals('access', $decoded['type']);
     }
 
-    public function testAdminTokenHasAdminRole(): void {
-        $pair = $this->jwt->generateTokenPair(1, 'admin@test.com', 'admin');
-        $decoded = $this->jwt->decode($pair['access_token']);
-        $this->assertEquals('admin', $decoded['role']);
+    public function testRefreshTokenHasCorrectType(): void {
+        $pair = JWT::generateTokenPair(1, $this->secret);
+        $decoded = JWT::decode($pair['refresh_token'], $this->secret);
+        $this->assertEquals('refresh', $decoded['type']);
     }
 
-    public function testUserTokenDoesNotHaveAdminRole(): void {
-        $pair = $this->jwt->generateTokenPair(2, 'user@test.com', 'user');
-        $decoded = $this->jwt->decode($pair['access_token']);
-        $this->assertNotEquals('admin', $decoded['role']);
-        $this->assertEquals('user', $decoded['role']);
-    }
-
-    public function testModeratorTokenHasModeratorRole(): void {
-        $pair = $this->jwt->generateTokenPair(3, 'mod@test.com', 'moderator');
-        $decoded = $this->jwt->decode($pair['access_token']);
-        $this->assertEquals('moderator', $decoded['role']);
+    public function testRefreshTokenExpiresLaterThanAccess(): void {
+        $pair = JWT::generateTokenPair(1, $this->secret);
+        $access = JWT::decode($pair['access_token'], $this->secret);
+        $refresh = JWT::decode($pair['refresh_token'], $this->secret);
+        $this->assertGreaterThan($access['exp'], $refresh['exp']);
     }
 
     public function testTokenExpiresInFuture(): void {
-        $pair = $this->jwt->generateTokenPair(1, 'test@test.com', 'user');
-        $decoded = $this->jwt->decode($pair['access_token']);
+        $pair = JWT::generateTokenPair(1, $this->secret);
+        $decoded = JWT::decode($pair['access_token'], $this->secret);
+        $this->assertNotNull($decoded);
         $this->assertGreaterThan(time(), $decoded['exp']);
     }
 
     public function testTokenHasIssuedAt(): void {
-        $pair = $this->jwt->generateTokenPair(1, 'test@test.com', 'user');
-        $decoded = $this->jwt->decode($pair['access_token']);
+        $pair = JWT::generateTokenPair(1, $this->secret);
+        $decoded = JWT::decode($pair['access_token'], $this->secret);
         $this->assertArrayHasKey('iat', $decoded);
     }
 
-    public function testRefreshTokenCannotBeUsedAsAccess(): void {
-        $pair = $this->jwt->generateTokenPair(1, 'test@test.com', 'user');
-        $decoded = $this->jwt->decode($pair['refresh_token']);
-        $this->assertEquals('refresh', $decoded['type']);
+    public function testInvalidTokenReturnsNull(): void {
+        $decoded = JWT::decode('invalid.token.here', $this->secret);
+        $this->assertNull($decoded);
+    }
+
+    public function testTamperedTokenReturnsNull(): void {
+        $pair = JWT::generateTokenPair(1, $this->secret);
+        $parts = explode('.', $pair['access_token']);
+        $tampered = $parts[0] . '.' . $parts[1] . '.invalidsignature';
+        $decoded = JWT::decode($tampered, $this->secret);
+        $this->assertNull($decoded);
+    }
+
+    public function testTokenGeneratedWithDifferentSecretFails(): void {
+        $pair = JWT::generateTokenPair(1, $this->secret);
+        $decoded = JWT::decode($pair['access_token'], 'different-secret');
+        $this->assertNull($decoded);
+    }
+
+    public function testTOTPSecretGenerationReturnsString(): void {
+        $secret = JWT::generateTOTPSecret();
+        $this->assertNotEmpty($secret);
+    }
+
+    public function testTOTPCodeIsSixDigits(): void {
+        $secret = JWT::generateTOTPSecret();
+        $timeSlice = floor(time() / 30);
+        // Access private generateTOTP via reflection
+        $ref = new \ReflectionMethod(JWT::class, 'generateTOTP');
+        $ref->setAccessible(true);
+        $code = $ref->invoke(null, $secret, $timeSlice);
+        $this->assertTrue(strlen($code) === 6 && ctype_digit($code));
     }
 }

@@ -182,6 +182,17 @@ $router->group(['middleware' => [AuthMiddleware::class]], function (Router $r) {
 $router->get('/api/v1/notifications/stream', 'NotificationController@stream');
 
 // CSRF token endpoint
+// Health check (público)
+$router->get('/api/v1/health', function (Request $r) {
+    jsonResponse([
+        'success' => true,
+        'status' => 'healthy',
+        'timestamp' => date('c'),
+        'php_version' => PHP_VERSION,
+        'uptime' => function_exists('exec') ? exec('uptime -s 2>/dev/null') ?? 'N/A' : 'N/A',
+    ]);
+});
+
 $router->get('/api/v1/csrf-token', function (Request $r) {
     $token = \App\Security\CsrfMiddleware::generateAndStoreToken();
     jsonResponse(['success' => true, 'csrf_token' => $token]);

@@ -1,0 +1,48 @@
+* text=auto eol=lf
+
+# PHP
+*.php text diff=php
+
+# TypeScript
+*.ts text diff=typescript
+*.tsx text diff=typescript
+
+# Angular
+*.html text diff=html
+*.scss text diff=css
+
+# Config
+*.json text
+*.yml text
+*.yaml text
+*.xml text
+*.config text
+*.conf text
+
+# SQL
+*.sql text
+
+# Shell
+*.sh text eol=lf
+*.bat text eol=crlf
+
+# Markdown
+*.md text diff=markdown
+
+# Binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg text
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.docx binary
+*.pdf binary
+
+# Git
+.gitignore text
+.gitattributes text

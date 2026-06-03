@@ -10,6 +10,7 @@ backend/.env
 Thumbs.db
 *.swp
 *.swo
+*~
 
 # === IDE ===
 .vscode/
@@ -33,3 +34,7 @@ frontend/*.pid
 
 # === Docker ===
 docker-data/
+
+# === Docs & artifacts ===
+*.docx
+*.pdf
